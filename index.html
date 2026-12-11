@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boceto reuniones</title>
+<meta name="description" content="Asistente gratuito para reuniones: transcribe con el micrófono del móvil, toma notas y prepara el acta con Claude.">
+<meta name="theme-color" content="#1f37b8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boceto">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f1ed,#131416);--panel:light-dark(#fff,#1c1e21);--ink:light-dark(#18191b,#ebe9e5);--mute:light-dark(#5a5c61,#a2a4a9);
+--line:light-dark(#dcd8d0,#2e3135);--acc:light-dark(#2340d0,#8a9dff);--onacc:light-dark(#fff,#0c1033);--band:light-dark(#1f37b8,#172878);
+--warn:light-dark(#b8361a,#ff8c6e);--ok:light-dark(#1d6b45,#6fd19e);--soft:light-dark(#eef0fb,#20243a)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+[hidden]{display:none!important}
+input,select,textarea{font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+header{background:var(--band);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,3vw,env(safe-area-inset-right,0px)) 14px max(16px,3vw,env(safe-area-inset-left,0px))}
+.hrow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;max-width:1400px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.brand span{opacity:.85;font-size:15px}
+header select,header input{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+header select option{color:#111;background:#fff}
+header input::placeholder{color:rgba(255,255,255,.7)}
+header button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:#fff}
+header button.pri{background:#fff;color:#1f37b8;border-color:#fff}
+.h2row{margin:12px auto 0;display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:10px;max-width:1400px}
+.clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:20px}
+label.l{display:block;font-size:13px;opacity:.85;margin-bottom:3px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;padding:16px max(16px,3vw) calc(32px + env(safe-area-inset-bottom,0px));max-width:1432px;margin:0 auto}
+section.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.side{display:flex;flex-direction:column;gap:16px}
+h2{font-size:20px;margin:0;line-height:1.2}
+h3{font-size:15px;margin:6px 0 4px;color:var(--mute);font-weight:700}
+.ph{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.note{font-size:14px;color:var(--mute);margin:0}
+.ex{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;margin:0}
+#mic{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;min-height:56px;width:100%;background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+#mic .dot{width:14px;height:14px;border-radius:50%;background:currentColor}
+#mic.on{background:var(--warn);border-color:var(--warn);color:#fff}
+#mic.on .dot{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#mic.on .dot{animation:none}}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+#tx{overflow-y:auto;max-height:55vh;min-height:200px;display:flex;flex-direction:column;gap:10px}
+.ln{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+.ln .who{font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap;cursor:pointer;background:none;border:0;padding:0;min-height:0;text-align:left}
+.ln.me .who{color:var(--acc)}
+.ln .t{font-size:12px;font-weight:500;display:block}
+.ln p{margin:0}
+.ln.ghost p{color:var(--mute);font-style:italic}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;margin:auto}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+form.add textarea{min-height:52px;resize:vertical}
+.bar{height:8px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
+ul.ck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+ul.ck button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:6px 0;min-height:40px;font-weight:400}
+ul.ck button::before{content:"";flex:none;width:18px;height:18px;margin-top:3px;border:2px solid var(--mute);border-radius:4px}
+ul.ck button.done{color:var(--mute);text-decoration:line-through}
+ul.ck button.done::before{background:var(--ok);border-color:var(--ok)}
+ul.nt{list-style:none;margin:0;padding:0}
+ul.nt li{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+ul.nt li button{min-height:32px;padding:2px 10px;border:0;background:transparent;color:var(--mute);font-size:18px;line-height:1}
+form.mn{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) auto;gap:6px}
+.status{font-size:14px;color:var(--mute);min-height:1.5em;margin:0}
+.status.err{color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.ckh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ckh button{min-height:36px;padding:4px 10px;font-size:14px}
+#ckTxt{min-height:180px}
+#fin textarea{min-height:140px}
+.ov{position:fixed;inset:0;background:rgba(10,12,20,.55);display:none;padding:16px;z-index:5;overflow-y:auto}
+.ov.open{display:block}
+.ov .box{background:var(--panel);max-width:760px;margin:20px auto;border-radius:16px;padding:clamp(18px,3vw,30px);display:flex;flex-direction:column;gap:12px}
+.ov h2{font-size:clamp(24px,3.5vw,32px)}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.hl{list-style:none;margin:0;padding:0}
+.hl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.hl b{display:block}.hl small{color:var(--mute);font-size:14px}
+a{color:var(--acc)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}.h2row{grid-template-columns:minmax(0,1fr)}form.mn{grid-template-columns:minmax(0,1fr) auto}form.mn select{grid-column:1/-1}.hl li{grid-template-columns:minmax(0,1fr) auto}.hl li span{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+ <div class="hrow">
+  <div class="brand">
+   <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="2" width="30" height="30" rx="8" fill="#fff" opacity=".15"/><path d="M8 24 L22 10 L26 14 L12 28 L7 29 Z" fill="#fff"/><path d="M22 10 L26 14" stroke="#1f37b8" stroke-width="2"/><path d="M8 9h9M8 13h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+   <div><h1>Boceto</h1><span>Apuntes de reuniones, gratis</span></div>
+  </div>
+  <span class="clock" id="clock" aria-label="Duración">00:00</span>
+  <button id="histBtn" type="button">Anteriores</button>
+  <button id="new" type="button">Nueva</button>
+  <button id="end" class="pri" type="button">Resumir con Claude</button>
+ </div>
+ <div class="h2row">
+  <div><label class="l" for="mode">Tipo de reunión</label><select id="mode"></select></div>
+  <div><label class="l" for="ctx">¿Con quién y de qué?</label><input id="ctx" placeholder="Ej.: Laura, reforma de cocina y salón"></div>
+ </div>
+</header>
+
+<main>
+ <section class="p" id="live">
+  <div class="ph"><h2>Conversación</h2></div>
+  <p class="ex" id="exNote" hidden>Esto es un ejemplo para que veas cómo queda. Pulsa «Nueva» para empezar.</p>
+  <button id="mic" type="button"><span class="dot"></span><span id="micTxt">Escuchar</span></button>
+  <p class="note" id="micNote">Deja el móvil a la vista y cerca. El dictado lo hace el propio móvil; lo que se escribe se queda solo en este dispositivo.</p>
+  <div class="seg" role="group" aria-label="Quién habla">
+   <button type="button" id="whoMe" aria-pressed="true">Habla: Yo</button>
+   <button type="button" id="whoOther" aria-pressed="false">Habla: Cliente</button>
+  </div>
+  <div id="tx" aria-live="polite"></div>
+  <form class="add" id="addForm">
+   <textarea id="addTxt" rows="2" placeholder="O escribe aquí (también con el micrófono del teclado) y pulsa Añadir"></textarea>
+   <button class="pri" type="submit">Añadir</button>
+  </form>
+  <p class="note">Toca el nombre de una frase para cambiar quién la dijo.</p>
+ </section>
+
+ <div class="side">
+  <section class="p">
+   <div class="ckh"><h2>Para no olvidar</h2><button id="ckEditBtn" type="button">Editar lista</button></div>
+   <div class="bar" aria-hidden="true"><i id="ckBar" style="width:0"></i></div>
+   <p class="note" id="ckCount"></p>
+   <ul class="ck" id="ck"></ul>
+   <div id="ckEdit" hidden>
+    <label class="l" for="ckTxt">Un tema por línea. Se guarda para este tipo de reunión.</label>
+    <textarea id="ckTxt"></textarea>
+    <div class="acts" style="margin-top:8px"><button id="ckSave" class="pri" type="button">Guardar</button><button id="ckReset" type="button">Volver a la original</button><button id="ckCancel" type="button">Cancelar</button></div>
+   </div>
+  </section>
+
+  <section class="p">
+   <h2>Notas</h2>
+   <div id="notes"></div>
+   <form class="mn" id="noteForm">
+    <select id="noteType" aria-label="Tipo de nota"></select>
+    <input id="noteTxt" placeholder="Añadir nota" aria-label="Texto de la nota">
+    <button type="submit">Añadir</button>
+   </form>
+  </section>
+
+  <section class="p" id="fin">
+   <h2>Acta</h2>
+   <p class="note">Pulsa «Resumir con Claude», pega en Claude y luego copia aquí la respuesta para guardarla con la reunión.</p>
+   <textarea id="acta" aria-label="Acta de la reunión" placeholder="Pega aquí el resumen que te dé Claude"></textarea>
+   <div class="acts"><button id="share" type="button">Compartir</button><button id="dl" type="button">Descargar</button></div>
+   <p class="status" id="finStatus"></p>
+  </section>
+ </div>
+</main>
+
+<div class="ov" id="claudeOv" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+ <div class="box">
+  <div class="ph"><h2 id="cTitle">Resumir con Claude</h2><button class="x" type="button" data-close>Cerrar</button></div>
+  <p class="status" id="cStatus"></p>
+  <ol class="steps">
+   <li>La conversación ya está copiada, con las instrucciones para Claude.</li>
+   <li>Abre Claude (vale cualquier cuenta, también la gratuita): <a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai</a> o la app.</li>
+   <li>Mantén pulsado en el cuadro de mensaje y elige <b>Pegar</b>. Envía.</li>
+   <li>Copia la respuesta y pégala en «Acta» para guardarla con la reunión.</li>
+  </ol>
+  <div class="acts"><button id="cCopy" class="pri" type="button">Copiar otra vez</button></div>
+  <textarea id="cText" rows="6" aria-label="Texto para Claude" hidden></textarea>
+ </div>
+</div>
+
+<div class="ov" id="histOv" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+ <div class="box">
+  <div class="ph"><h2 id="hTitle">Reuniones anteriores</h2><button type="button" data-close>Cerrar</button></div>
+  <p class="note">Guardadas solo en este dispositivo.</p>
+  <input id="histQ" type="search" placeholder="Buscar por cliente o proyecto" aria-label="Buscar reuniones">
+  <ul class="hl" id="histList"></ul>
+ </div>
+</div>
+
+<script>
+{
+const MODES={
+ brief:{label:"Primera visita / brief con cliente",other:"Cliente",ck:["Estancias y alcance de la obra","Medidas o planos disponibles","Presupuesto aproximado","Fechas deseadas de inicio y fin","Quién vive en la casa (niños, mascotas, teletrabajo)","Estilo y referencias (fotos, Pinterest)","Qué se conserva y qué se cambia","Necesidades de almacenaje","Iluminación y enchufes","Permisos (comunidad, licencia de obra)","Quién toma la decisión final","Honorarios y forma de trabajo"]},
+ presupuesto:{label:"Llamada de presupuesto",other:"Cliente",ck:["Partidas incluidas","Lo que NO está incluido","Calidades y acabados","Plazos de ejecución","Forma de pago e hitos","Margen para imprevistos","Validez del presupuesto","Dudas u objeciones sobre el precio","Próximo paso y fecha"]},
+ proveedor:{label:"Visita de proveedor / showroom",other:"Proveedor",ck:["Referencias y modelos","Precio de tarifa y descuento profesional","Plazo de entrega","Stock y muestras","Portes y montaje","Garantía","Condiciones de pago","Persona de contacto"]},
+ obra:{label:"Visita de obra",other:"Equipo de obra",ck:["Avance respecto al planning","Incidencias encontradas","Cambios pedidos por el cliente y su coste","Decisiones pendientes","Medidas a revisar","Materiales pendientes de llegar","Fecha de la próxima visita"]},
+ general:{label:"Reunión general",other:"Otra persona",ck:["Objetivo de la reunión","Decisiones tomadas","Responsable de cada tarea","Fechas límite","Dudas abiertas","Próxima reunión"]}
+};
+const NT={acuerdo:"Acuerdos",tarea:"Tareas",dato:"Datos clave",duda:"Dudas pendientes"};
+const NT1={acuerdo:"Acuerdo",tarea:"Tarea",dato:"Dato clave",duda:"Duda"};
+const KEY="boceto-web-actual",LK="boceto-web-historial",LL="boceto-web-listas";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const lget=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const newId=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function example(){
+ return {id:newId(),example:true,mode:"brief",ctx:"Laura, reforma de cocina y salón",start:Date.now()-4*60000,who:"me",acta:"",lines:[
+  {t:20,who:"me",text:"Cuéntame qué te gustaría hacer en la casa."},
+  {t:35,who:"o",text:"Queremos abrir la cocina al salón, ahora es muy oscura y con dos niños no cabemos."},
+  {t:70,who:"me",text:"¿Tenéis una idea de presupuesto?"},
+  {t:85,who:"o",text:"Unos treinta mil euros, con la cocina incluida."}],
+ notes:[{k:"dato",x:"Presupuesto orientativo: 30.000 €"},{k:"duda",x:"¿El tabique de la cocina es de carga?"}],done:[0,2]};
+}
+const fresh=m=>({id:newId(),example:false,mode:m||"brief",ctx:"",start:null,who:"me",acta:"",lines:[],notes:[],done:[]});
+
+let S=lget(KEY);
+if(!S||!Array.isArray(S.lines))S=example();
+if(!MODES[S.mode])S.mode="brief";
+let LISTS=lget(LL)||{};
+const CK=k=>Array.isArray(LISTS[k])&&LISTS[k].length?LISTS[k]:MODES[k].ck;
+const worth=()=>!S.example&&(S.lines.length||S.notes.length||S.acta);
+function save(){
+ lset(KEY,S);
+ if(!worth())return;
+ const a=(lget(LK)||[]).filter(x=>x.id!==S.id);
+ a.unshift(Object.assign({},S,{savedAt:Date.now()}));
+ while(a.length>40)a.pop();
+ while(!lset(LK,a)&&a.length>1)a.pop();
+}
+
+$("mode").innerHTML=Object.entries(MODES).map(([k,m])=>`<option value="${k}">${esc(m.label)}</option>`).join("");
+$("noteType").innerHTML=Object.entries(NT1).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");$("noteType").value="dato";
+const fmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+const now=()=>S.start?(Date.now()-S.start)/1000:0;
+const other=()=>MODES[S.mode].other;
+let partial="";
+
+function renderTx(){
+ const rows=S.lines.map((l,i)=>`<div class="ln ${l.who==="me"?"me":""}"><button type="button" class="who" data-flip="${i}" aria-label="Cambiar quién lo dijo">${l.who==="me"?"Yo":esc(other())}<span class="t">${fmt(l.t)}</span></button><p>${esc(l.text)}</p></div>`);
+ if(partial)rows.push(`<div class="ln ghost ${S.who==="me"?"me":""}"><span class="who">${S.who==="me"?"Yo":esc(other())}</span><p>${esc(partial)}</p></div>`);
+ $("tx").innerHTML=rows.length?rows.join(""):`<p class="empty">Pulsa «Escuchar» o escribe abajo lo que se va diciendo.</p>`;
+ $("tx").scrollTop=$("tx").scrollHeight;
+}
+function renderCk(){
+ const ck=CK(S.mode),d=new Set(S.done);
+ $("ck").innerHTML=ck.map((c,i)=>`<li><button type="button" data-ck="${i}" class="${d.has(i)?"done":""}" aria-pressed="${d.has(i)}">${esc(c)}</button></li>`).join("");
+ const n=ck.filter((_,i)=>d.has(i)).length;
+ $("ckBar").style.width=(100*n/ck.length)+"%";
+ $("ckCount").textContent=`${n} de ${ck.length} temas tratados · toca para marcar`;
+}
+function renderNotes(){
+ const g=Object.keys(NT).map(k=>{
+  const it=S.notes.map((n,i)=>[n,i]).filter(([n])=>n.k===k);
+  return it.length?`<h3>${NT[k]}</h3><ul class="nt">${it.map(([n,i])=>`<li><span>${esc(n.x)}</span><button type="button" data-del="${i}" aria-label="Borrar nota">×</button></li>`).join("")}</ul>`:"";
+ }).join("");
+ $("notes").innerHTML=g||`<p class="note">Apunta acuerdos, tareas, datos y dudas mientras habláis.</p>`;
+}
+function renderHead(){
+ $("mode").value=S.mode;$("ctx").value=S.ctx||"";$("acta").value=S.acta||"";
+ $("whoOther").textContent="Habla: "+other();
+ $("whoMe").setAttribute("aria-pressed",S.who==="me");$("whoOther").setAttribute("aria-pressed",S.who!=="me");
+ $("exNote").hidden=!S.example;
+}
+function renderAll(){renderHead();renderTx();renderCk();renderNotes()}
+function leaveExample(){if(S.example){S=fresh(S.mode);renderAll()}}
+function addLine(text,who){
+ text=String(text).trim();if(!text)return;
+ leaveExample();if(!S.start)S.start=Date.now();
+ S.lines.push({t:now(),who,text});save();renderTx();
+}
+
+/* ---- events ---- */
+$("addForm").addEventListener("submit",e=>{
+ e.preventDefault();const v=$("addTxt").value;$("addTxt").value="";
+ const o=other().toLowerCase();
+ for(const p of v.split(/\n+/).map(s=>s.trim()).filter(Boolean)){
+  const m=p.match(/^([^:]{1,25}):\s*(.+)$/);
+  if(m){const w=m[1].trim().toLowerCase();if(w==="yo"){addLine(m[2],"me");continue}if(w===o||/^(cliente|proveedor|otra persona|equipo de obra)$/.test(w)){addLine(m[2],"o");continue}}
+  addLine(p,S.who);
+ }
+});
+$("addTxt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();$("addForm").requestSubmit()}});
+$("tx").addEventListener("click",e=>{const b=e.target.closest("[data-flip]");if(!b)return;const l=S.lines[+b.dataset.flip];l.who=l.who==="me"?"o":"me";save();renderTx()});
+$("whoMe").addEventListener("click",()=>{S.who="me";lset(KEY,S);renderHead();renderTx()});
+$("whoOther").addEventListener("click",()=>{S.who="o";lset(KEY,S);renderHead();renderTx()});
+$("mode").addEventListener("change",e=>{const m=e.target.value;if(S.example)S=fresh(m);else{S.mode=m;S.done=[]}save();renderAll();closeCk()});
+$("ctx").addEventListener("input",e=>{if(S.example){S=fresh(S.mode);renderAll();$("ctx").focus()}S.ctx=e.target.value;save()});
+$("acta").addEventListener("input",e=>{if(S.example){S=fresh(S.mode);renderAll();$("acta").focus()}S.acta=e.target.value;save()});
+$("ck").addEventListener("click",e=>{const b=e.target.closest("[data-ck]");if(!b)return;leaveExample();const i=+b.dataset.ck;S.done=S.done.includes(i)?S.done.filter(x=>x!==i):S.done.concat(i);save();renderCk()});
+$("notes").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;S.notes.splice(+b.dataset.del,1);save();renderNotes()});
+$("noteForm").addEventListener("submit",e=>{e.preventDefault();const x=$("noteTxt").value.trim();if(!x)return;leaveExample();S.notes.push({k:$("noteType").value,x});$("noteTxt").value="";save();renderNotes()});
+let arm=0;
+$("new").addEventListener("click",()=>{
+ if(worth()&&Date.now()-arm>4000){arm=Date.now();$("new").textContent="¿Seguro?";setTimeout(()=>$("new").textContent="Nueva",4000);return}
+ arm=0;$("new").textContent="Nueva";stopMic();save();S=fresh(S.mode);lset(KEY,S);renderAll();
+});
+
+/* ---- lists ---- */
+function closeCk(){$("ckEdit").hidden=true;$("ck").hidden=false;$("ckEditBtn").hidden=false}
+$("ckEditBtn").addEventListener("click",()=>{$("ckTxt").value=CK(S.mode).join("\n");$("ckEdit").hidden=false;$("ck").hidden=true;$("ckEditBtn").hidden=true;$("ckTxt").focus()});
+$("ckCancel").addEventListener("click",closeCk);
+function applyList(arr){
+ const old=CK(S.mode),dt=new Set(S.done.map(i=>old[i]));
+ if(arr)LISTS[S.mode]=arr;else delete LISTS[S.mode];lset(LL,LISTS);
+ S.done=CK(S.mode).map((t,i)=>dt.has(t)?i:-1).filter(i=>i>=0);save();renderCk();closeCk();
+}
+$("ckSave").addEventListener("click",()=>{const a=$("ckTxt").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,40);applyList(a.length?a:null)});
+$("ckReset").addEventListener("click",()=>applyList(null));
+
+/* ---- Claude prompt, share, download ---- */
+function dateStr(){return new Date(S.start||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+function transcript(){return S.lines.map(l=>`[${fmt(l.t)}] ${l.who==="me"?"Yo":other()}: ${l.text}`).join("\n")}
+function promptText(){
+ const m=MODES[S.mode],d=new Set(S.done),ck=CK(S.mode);
+ return `Eres mi asistente en un estudio de interiorismo. Redacta el acta de esta conversación en español de España, clara y sin relleno.
+Tipo: ${m.label}. Fecha: ${dateStr()}. Contexto: ${S.ctx||"no indicado"}.
+"Yo" soy yo (el estudio); "${m.other}" es la otra parte. La transcripción es por dictado y puede tener errores: interprétalos con sentido común.
+
+Quiero, con estos títulos:
+1. Resumen (3-4 frases)
+2. Acuerdos
+3. Tareas (qué, quién y cuándo)
+4. Próximos pasos y fechas
+5. Datos clave (medidas, cifras, fechas, gustos)
+6. Dudas pendientes
+7. Temas que no se trataron y conviene preguntar (de esta lista: ${ck.filter((_,i)=>!d.has(i)).join("; ")||"ninguno"})
+8. Un borrador breve de correo de seguimiento para la otra parte
+
+No inventes nada que no se haya dicho.
+
+MIS NOTAS:
+${S.notes.map(n=>"- "+NT1[n.k]+": "+n.x).join("\n")||"(ninguna)"}
+
+TRANSCRIPCIÓN:
+${transcript()||"(vacía)"}`;
+}
+function plain(){
+ const L=[`${MODES[S.mode].label} · ${dateStr()}`+(S.ctx?" · "+S.ctx:""),""];
+ if(S.acta)L.push(S.acta,"");
+ for(const k of Object.keys(NT)){const a=S.notes.filter(n=>n.k===k);if(a.length){L.push(NT[k].toUpperCase());a.forEach(n=>L.push("- "+n.x));L.push("")}}
+ if(S.lines.length){L.push("CONVERSACIÓN",transcript())}
+ return L.join("\n").trim();
+}
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+async function toClaude(){
+ stopMic();
+ const t=promptText();$("cText").value=t;
+ const ok=await copy(t);
+ $("cStatus").className="status"+(ok?"":" err");
+ $("cStatus").textContent=ok?"¡Copiado!":"No se ha podido copiar solo: selecciona el texto de abajo y cópialo.";
+ $("cText").hidden=ok;$("claudeOv").classList.add("open");
+}
+$("end").addEventListener("click",()=>{if(!S.lines.length&&!S.notes.length){$("finStatus").textContent="Primero añade algo de conversación o notas.";$("fin").scrollIntoView({behavior:"smooth"});return}toClaude()});
+$("cCopy").addEventListener("click",async()=>{const ok=await copy($("cText").value);$("cStatus").textContent=ok?"¡Copiado otra vez!":"Selecciona el texto y cópialo.";$("cText").hidden=ok});
+$("share").addEventListener("click",async()=>{
+ const t=plain();
+ if(navigator.share){try{await navigator.share({title:"Reunión"+(S.ctx?" · "+S.ctx:""),text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
+ $("finStatus").textContent=(await copy(t))?"Copiado: pégalo en WhatsApp o en un correo.":"No se ha podido compartir.";
+});
+$("dl").addEventListener("click",()=>{
+ const d=new Date(S.start||Date.now()),a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([plain()],{type:"text/plain;charset=utf-8"}));
+ a.download=`reunion-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.txt`;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+
+/* ---- history ---- */
+function renderHist(){
+ const H=lget(LK)||[],q=$("histQ").value.trim().toLowerCase();
+ const list=H.filter(m=>!q||[m.ctx,m.acta,(MODES[m.mode]||MODES.general).label].join(" ").toLowerCase().includes(q));
+ $("histList").innerHTML=list.length?list.map(m=>`<li><span><b>${esc(m.ctx||(MODES[m.mode]||MODES.general).label)}</b><small>${esc(new Date(m.start||m.savedAt).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"}))} · ${esc((MODES[m.mode]||MODES.general).label)} · ${m.lines.length} frases${m.acta?" · con acta":""}${m.id===S.id?" · abierta":""}</small></span><button type="button" data-open="${esc(m.id)}">Abrir</button><button type="button" data-hdel="${esc(m.id)}">Borrar</button></li>`).join(""):`<li><span class="note">${H.length?"Nada coincide.":"Aún no hay reuniones guardadas. Se guardan solas."}</span></li>`;
+}
+$("histBtn").addEventListener("click",()=>{save();renderHist();$("histOv").classList.add("open")});
+$("histQ").addEventListener("input",renderHist);
+let delArm="";
+$("histList").addEventListener("click",e=>{
+ const o=e.target.closest("[data-open]"),d=e.target.closest("[data-hdel]");
+ if(o){const m=(lget(LK)||[]).find(x=>x.id===o.dataset.open);if(!m)return;stopMic();save();S=Object.assign({},m);delete S.savedAt;S.example=false;lset(KEY,S);renderAll();$("histOv").classList.remove("open")}
+ if(d){const id=d.dataset.hdel;if(delArm!==id){delArm=id;d.textContent="¿Seguro?";return}delArm="";lset(LK,(lget(LK)||[]).filter(x=>x.id!==id));if(id===S.id){S=fresh(S.mode);lset(KEY,S);renderAll()}renderHist()}
+});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".ov").classList.remove("open")));
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("open")}));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".ov.open").forEach(o=>o.classList.remove("open"))});
+
+/* ---- microphone (browser speech recognition) ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const android=/Android/i.test(navigator.userAgent);
+let rec=null,want=false,running=false,lock=null;
+async function wake(on){try{if(on&&navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>lock=null)}else if(!on&&lock){await lock.release();lock=null}}catch(e){}}
+function micUI(){$("mic").classList.toggle("on",want);$("micTxt").textContent=want?"Escuchando… toca para parar":"Escuchar"}
+function stopMic(){want=false;micUI();wake(false);if(rec&&running){try{rec.stop()}catch(e){}}}
+if(!SR){
+ $("mic").hidden=true;
+ $("micNote").textContent="Este navegador no deja usar el micrófono aquí. Usa Chrome (Android) o Safari (iPhone), o dicta con el micrófono del teclado en el cuadro de abajo.";
+}else{
+ rec=new SR();rec.lang="es-ES";rec.interimResults=true;rec.continuous=!android;rec.maxAlternatives=1;
+ rec.onstart=()=>{running=true};
+ rec.onresult=e=>{
+  let interim="";
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   const r=e.results[i],t=r[0].transcript;
+   if(r.isFinal){partial="";const last=S.lines[S.lines.length-1];if(!(last&&last.text.trim()===t.trim()&&now()-last.t<5))addLine(t,S.who)}
+   else interim+=t;
+  }
+  partial=interim;renderTx();
+ };
+ rec.onerror=e=>{
+  if(e.error==="not-allowed"||e.error==="service-not-allowed"){want=false;micUI();wake(false);$("micNote").textContent="No hay permiso para el micrófono. Actívalo en los ajustes del navegador, o dicta con el micrófono del teclado.";}
+  else if(e.error==="network"){$("micNote").textContent="El dictado necesita internet. Comprueba la conexión."}
+  else if(e.error==="audio-capture"){want=false;micUI();wake(false);$("micNote").textContent="No se encuentra el micrófono."}
+ };
+ rec.onend=()=>{running=false;if(partial){addLine(partial,S.who);partial=""}if(want&&document.visibilityState==="visible")setTimeout(()=>{if(want&&!running){try{rec.start()}catch(e){}}},250);else renderTx()};
+ $("mic").addEventListener("click",()=>{
+  if(want){stopMic();return}
+  leaveExample();want=true;micUI();wake(true);
+  if(!S.start){S.start=Date.now();save()}
+  try{rec.start()}catch(e){}
+ });
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&want){wake(true);if(!running){try{rec.start()}catch(e){}}}});
+}
+
+setInterval(()=>{$("clock").textContent=fmt(S.example?(S.lines.at(-1)?.t||0):now())},1000);
+renderAll();
+}
+</script>
+</body>
+</html>
