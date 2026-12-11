@@ -95,6 +95,12 @@ ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
 .hl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
 .hl b{display:block}.hl small{color:var(--mute);font-size:14px}
 a{color:var(--acc)}
+#audBtn{width:100%;min-height:52px;font-size:17px}
+.file{display:flex;align-items:center;justify-content:center;gap:8px;min-height:64px;border:2px dashed var(--acc);border-radius:12px;color:var(--acc);font-weight:700;cursor:pointer;text-align:center;padding:10px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.chk{display:flex;gap:10px;align-items:center}.chk input{width:22px;height:22px;min-height:0}
+.big{height:12px}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}.h2row{grid-template-columns:minmax(0,1fr)}form.mn{grid-template-columns:minmax(0,1fr) auto}form.mn select{grid-column:1/-1}.hl li{grid-template-columns:minmax(0,1fr) auto}.hl li span{grid-column:1/-1}}
 </style>
 </head>
@@ -121,6 +127,7 @@ a{color:var(--acc)}
   <div class="ph"><h2>Conversación</h2></div>
   <p class="ex" id="exNote" hidden>Esto es un ejemplo para que veas cómo queda. Pulsa «Nueva» para empezar.</p>
   <button id="mic" type="button"><span class="dot"></span><span id="micTxt">Escuchar</span></button>
+  <button id="audBtn" type="button">Subir una grabación (llamada o nota de voz)</button>
   <p class="note" id="micNote">Deja el móvil a la vista y cerca. El dictado lo hace el propio móvil; lo que se escribe se queda solo en este dispositivo.</p>
   <div class="seg" role="group" aria-label="Quién habla">
    <button type="button" id="whoMe" aria-pressed="true">Habla: Yo</button>
@@ -182,6 +189,20 @@ a{color:var(--acc)}
  </div>
 </div>
 
+<div class="ov" id="audOv" role="dialog" aria-modal="true" aria-labelledby="aTitle">
+ <div class="box">
+  <div class="ph"><h2 id="aTitle">Pasar una grabación a texto</h2><button type="button" data-close id="audClose">Cerrar</button></div>
+  <p class="note">Sirve para llamadas grabadas, notas de voz o audios de reuniones (m4a, mp3, wav…). El audio no sale de tu dispositivo: se convierte aquí mismo y es gratis.</p>
+  <label class="file" id="audLbl"><input type="file" id="audFile" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.webm,.mp4,.3gp,.amr"><span id="audName">Toca aquí para elegir el audio</span></label>
+  <div><label class="l" for="audQ" style="opacity:1">Calidad</label>
+   <select id="audQ"><option value="onnx-community/whisper-base">Rápida · la primera vez descarga unos 80 MB</option><option value="onnx-community/whisper-small">Más precisa · descarga unos 250 MB y va más lenta (mejor en ordenador)</option></select></div>
+  <label class="chk"><input type="checkbox" id="audNew" checked> Empezar una reunión nueva con este audio</label>
+  <div class="acts"><button id="audGo" class="pri" type="button" disabled>Pasar a texto</button><button id="audStop" type="button" hidden>Cancelar</button></div>
+  <div class="bar big" aria-hidden="true"><i id="audBar" style="width:0"></i></div>
+  <p class="status" id="audStatus">La primera vez conviene tener wifi. Deja esta pantalla abierta mientras trabaja.</p>
+ </div>
+</div>
+
 <div class="ov" id="histOv" role="dialog" aria-modal="true" aria-labelledby="hTitle">
  <div class="box">
   <div class="ph"><h2 id="hTitle">Reuniones anteriores</h2><button type="button" data-close>Cerrar</button></div>
@@ -239,10 +260,11 @@ $("noteType").innerHTML=Object.entries(NT1).map(([k,v])=>`<option value="${k}">$
 const fmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 const now=()=>S.start?(Date.now()-S.start)/1000:0;
 const other=()=>MODES[S.mode].other;
+const lab=w=>w==="me"?"Yo":w==="a"?"Grabación":other();
 let partial="";
 
 function renderTx(){
- const rows=S.lines.map((l,i)=>`<div class="ln ${l.who==="me"?"me":""}"><button type="button" class="who" data-flip="${i}" aria-label="Cambiar quién lo dijo">${l.who==="me"?"Yo":esc(other())}<span class="t">${fmt(l.t)}</span></button><p>${esc(l.text)}</p></div>`);
+ const rows=S.lines.map((l,i)=>`<div class="ln ${l.who==="me"?"me":""}"><button type="button" class="who" data-flip="${i}" aria-label="Cambiar quién lo dijo">${esc(lab(l.who))}<span class="t">${fmt(l.t)}</span></button><p>${esc(l.text)}</p></div>`);
  if(partial)rows.push(`<div class="ln ghost ${S.who==="me"?"me":""}"><span class="who">${S.who==="me"?"Yo":esc(other())}</span><p>${esc(partial)}</p></div>`);
  $("tx").innerHTML=rows.length?rows.join(""):`<p class="empty">Pulsa «Escuchar» o escribe abajo lo que se va diciendo.</p>`;
  $("tx").scrollTop=$("tx").scrollHeight;
@@ -315,7 +337,7 @@ $("ckReset").addEventListener("click",()=>applyList(null));
 
 /* ---- Claude prompt, share, download ---- */
 function dateStr(){return new Date(S.start||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
-function transcript(){return S.lines.map(l=>`[${fmt(l.t)}] ${l.who==="me"?"Yo":other()}: ${l.text}`).join("\n")}
+function transcript(){return S.lines.map(l=>`[${fmt(l.t)}] ${lab(l.who)}: ${l.text}`).join("\n")}
 function promptText(){
  const m=MODES[S.mode],d=new Set(S.done),ck=CK(S.mode);
  return `Eres mi asistente en un estudio de interiorismo. Redacta el acta de esta conversación en español de España, clara y sin relleno.
@@ -332,7 +354,8 @@ Quiero, con estos títulos:
 7. Temas que no se trataron y conviene preguntar (de esta lista: ${ck.filter((_,i)=>!d.has(i)).join("; ")||"ninguno"})
 8. Un borrador breve de correo de seguimiento para la otra parte
 
-No inventes nada que no se haya dicho.
+No inventes nada que no se haya dicho.${S.lines.some(l=>l.who==="a")?`
+Las frases marcadas "Grabación" vienen de un audio sin separar quién habla: deduce por el contexto quién dice cada cosa.`:""}
 
 MIS NOTAS:
 ${S.notes.map(n=>"- "+NT1[n.k]+": "+n.x).join("\n")||"(ninguna)"}
@@ -424,6 +447,62 @@ if(!SR){
  });
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&want){wake(true);if(!running){try{rec.start()}catch(e){}}}});
 }
+
+/* ---- audio file to text (in-device Whisper) ---- */
+let aw=null,aBusy=false,aFile=null;
+const mb=n=>Math.round(n/1048576);
+function aStatus(t,err){$("audStatus").textContent=t;$("audStatus").className="status"+(err?" err":"")}
+function aBar(p){$("audBar").style.width=Math.max(0,Math.min(100,p))+"%"}
+$("audBtn").addEventListener("click",()=>{stopMic();$("audNew").checked=worth();$("audOv").classList.add("open")});
+$("audFile").addEventListener("change",e=>{aFile=e.target.files[0]||null;$("audName").textContent=aFile?aFile.name+" · "+(aFile.size/1048576).toFixed(1)+" MB":"Toca aquí para elegir el audio";$("audGo").disabled=!aFile||aBusy;aBar(0);aStatus(aFile?"Listo. Pulsa «Pasar a texto».":"")});
+async function decode(file){
+ const buf=await file.arrayBuffer();
+ const AC=window.AudioContext||window.webkitAudioContext;const ctx=new AC();
+ let ab;try{ab=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej)})}finally{try{ctx.close()}catch(e){}}
+ const off=new OfflineAudioContext(1,Math.max(1,Math.ceil(ab.duration*16000)),16000);
+ const src=off.createBufferSource();src.buffer=ab;src.connect(off.destination);src.start();
+ const out=await off.startRendering();return out.getChannelData(0);
+}
+function cutPoints(a){
+ const R=16000,cuts=[];let s=0;
+ while(s<a.length){
+  if(a.length-s<=30*R){cuts.push([s,a.length]);break}
+  let best=s+30*R,min=Infinity;
+  for(let p=s+20*R;p<s+30*R-1600;p+=800){let e=0;for(let j=p;j<p+1600;j+=8)e+=a[j]*a[j];if(e<min){min=e;best=p+800}}
+  cuts.push([s,best]);s=best;
+ }
+ return cuts;
+}
+function aDone(){aBusy=false;$("audGo").disabled=!aFile;$("audStop").hidden=true;$("audFile").disabled=false;wake(want)}
+$("audStop").addEventListener("click",()=>{if(aw){aw.terminate();aw=null}aDone();aBar(0);aStatus("Cancelado. Lo ya pasado a texto se ha quedado en la conversación.")});
+$("audGo").addEventListener("click",async()=>{
+ if(!aFile||aBusy)return;
+ aBusy=true;$("audGo").disabled=true;$("audStop").hidden=false;$("audFile").disabled=true;wake(true);aBar(0);
+ aStatus("Abriendo el audio…");
+ let audio;
+ try{audio=await decode(aFile)}catch(e){aDone();aStatus("Este audio no se puede abrir aquí. Prueba con otro formato (m4a, mp3 o wav).",true);return}
+ const dur=audio.length/16000;
+ const cuts=cutPoints(audio);
+ if($("audNew").checked||S.example){save();S=fresh(S.mode);S.start=(aFile.lastModified||Date.now())-dur*1000;lset(KEY,S);renderAll()}
+ else if(!S.start)S.start=Date.now();
+ const base=S.lines.length?S.lines[S.lines.length-1].t+1:0;
+ aStatus(`Audio de ${fmt(dur)} minutos. Preparando el motor de texto…`);
+ if(!aw){try{aw=new Worker("worker.js",{type:"module"})}catch(e){aDone();aStatus("Este navegador no puede convertir audio. Prueba con Chrome o Safari actualizados.",true);return}}
+ let got=0;
+ aw.onmessage=e=>{
+  const m=e.data;
+  if(m.type==="progress"&&m.total){aBar(100*m.loaded/m.total);aStatus(`Descargando el motor (solo la primera vez): ${mb(m.loaded)} de ${mb(m.total)} MB`)}
+  else if(m.type==="ready"){aBar(0);aStatus(`Pasando a texto… 0 de ${cuts.length} trozos`)}
+  else if(m.type==="chunk"){
+   if(m.text){S.lines.push({t:base+m.start,who:"a",text:m.text});got++;save();renderTx()}
+   aBar(100*(m.i+1)/m.n);aStatus(`Pasando a texto… ${m.i+1} de ${m.n} trozos`);
+  }
+  else if(m.type==="done"){aDone();aBar(100);aStatus(got?"¡Hecho! Ya está en la conversación.":"No se ha entendido ninguna frase en este audio.",!got);if(got)setTimeout(()=>{$("audOv").classList.remove("open")},1200)}
+  else if(m.type==="error"){aDone();aw.terminate();aw=null;aStatus("Algo ha fallado al convertir"+(/fetch|network|Failed/i.test(m.message)?": revisa la conexión a internet (la primera vez hace falta).":". Prueba la calidad «Rápida» o un audio más corto."),true)}
+ };
+ aw.onerror=()=>{aDone();if(aw){aw.terminate();aw=null}aStatus("No se ha podido iniciar el motor de texto. Comprueba la conexión y vuelve a probar.",true)};
+ aw.postMessage({model:$("audQ").value,audio,cuts},[audio.buffer]);
+});
 
 setInterval(()=>{$("clock").textContent=fmt(S.example?(S.lines.at(-1)?.t||0):now())},1000);
 renderAll();
